@@ -1,0 +1,7 @@
+[Unit]
+Description=AstroCave: validate and install the device configuration proposed by the web page
+
+[Service]
+Type=oneshot
+IgnoreSIGPIPE=no
+ExecStart=/usr/local/bin/acave-devices --log-json apply-proposed

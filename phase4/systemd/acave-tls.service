@@ -1,0 +1,13 @@
+[Unit]
+Description=AstroCave: HTTPS certificate for this Pi's current names and addresses (its own authority)
+Wants=network-online.target
+After=network-online.target
+Before=acave-api.service
+
+[Service]
+Type=oneshot
+IgnoreSIGPIPE=no
+ExecStart=/usr/local/bin/acave-tls ensure
+
+[Install]
+WantedBy=multi-user.target

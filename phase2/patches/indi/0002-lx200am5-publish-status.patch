@@ -1,0 +1,107 @@
+From 2266bdca8297fe32941b4718017e0c8cc04c4c60 Mon Sep 17 00:00:00 2001
+From: AstroCave <noreply@astrocave.org>
+Subject: [PATCH] lx200am5: publish the mount's raw :GU# and :Gh# replies
+ (read-only)
+
+Clients can then act on the mount's own state: a stall flag, the tracking/idle state digit, and whether the
+mount has been homed since power-up (its custom park position needs that).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ drivers/telescope/lx200am5.cpp | 33 +++++++++++++++++++++++++++++++++
+ drivers/telescope/lx200am5.h   |  7 +++++++
+ 2 files changed, 40 insertions(+)
+
+diff --git a/drivers/telescope/lx200am5.cpp b/drivers/telescope/lx200am5.cpp
+index 001bda2..b30a6a0 100644
+--- a/drivers/telescope/lx200am5.cpp
++++ b/drivers/telescope/lx200am5.cpp
+@@ -159,6 +159,10 @@ bool LX200AM5::initProperties()
+     FirmwareTP[FIRMWARE_VERSION].fill("VERSION", "Version", "");
+     FirmwareTP.fill(getDeviceName(), "MOUNT_FIRMWARE", "Firmware", INFO_TAB, IP_RO, 60, IPS_IDLE);
+ 
++    MountStatusTP[STATUS_GU].fill("GU", "Status (:GU#)", "");
++    MountStatusTP[STATUS_GH].fill("GH", "Home status (:Gh#)", "");
++    MountStatusTP.fill(getDeviceName(), "MOUNT_STATUS_RAW", "Mount status", INFO_TAB, IP_RO, 60, IPS_IDLE);
++
+     // Custom park position (config only, never defined)
+     CustomParkSP[0].fill("SET", "Set", ISS_OFF);
+     CustomParkSP.fill(getDeviceName(), "CUSTOM_PARK_POSITION", "Custom Park", SITE_TAB, IP_RW, ISR_NOFMANY, 60, IPS_IDLE);
+@@ -203,6 +207,7 @@ bool LX200AM5::updateProperties()
+         defineProperty(VariableSlewRateNP);
+ 
+         defineProperty(FirmwareTP);
++        defineProperty(MountStatusTP);
+ 
+         // Show whether Park goes to the custom park position or home, so clients can check before parking.
+         if (hasCustomParkPosition())
+@@ -235,6 +240,7 @@ bool LX200AM5::updateProperties()
+         deleteProperty(VariableSlewRateNP);
+ 
+         deleteProperty(FirmwareTP);
++        deleteProperty(MountStatusTP);
+         deleteProperty(CustomParkSP);
+     }
+ 
+@@ -1154,6 +1160,16 @@ bool LX200AM5::ReadScopeStatus()
+     {
+         slewComplete = strchr(status, 'N');
+         isHome = strchr(status, 'H');
++        publishStatus(STATUS_GU, status);
++    }
++
++    // Homed since power-up? Asked every 10 polls: the mount parks to its custom position only once homed.
++    if (++m_HomeStatusPolls >= 10)
++    {
++        char home[DRIVER_LEN] = {0};
++        m_HomeStatusPolls = 0;
++        if (sendCommand(":Gh#", home))
++            publishStatus(STATUS_GH, home);
+     }
+ 
+     if (HomeSP.getState() == IPS_BUSY && isHome)
+@@ -1216,6 +1232,23 @@ bool LX200AM5::ReadScopeStatus()
+     return true;
+ }
+ 
++/////////////////////////////////////////////////////////////////////////////
++/// A status reply as the mount sent it (without the terminating '#'), applied only when it changes.
++/////////////////////////////////////////////////////////////////////////////
++void LX200AM5::publishStatus(int index, const char *reply)
++{
++    char text[DRIVER_LEN] = {0};
++    strncpy(text, reply, DRIVER_LEN - 1);
++    char *term = strchr(text, DRIVER_STOP_CHAR);
++    if (term)
++        *term = '\0';
++    if (MountStatusTP[index].getText() && strcmp(MountStatusTP[index].getText(), text) == 0)
++        return;
++    MountStatusTP[index].setText(text);
++    MountStatusTP.setState(IPS_OK);
++    MountStatusTP.apply();
++}
++
+ /////////////////////////////////////////////////////////////////////////////
+ ///
+ /////////////////////////////////////////////////////////////////////////////
+diff --git a/drivers/telescope/lx200am5.h b/drivers/telescope/lx200am5.h
+index 3de8572..3bc0903 100644
+--- a/drivers/telescope/lx200am5.h
++++ b/drivers/telescope/lx200am5.h
+@@ -160,6 +160,13 @@ class LX200AM5 : public LX200Generic
+ 
+         // Mount model and firmware version
+         INDI::PropertyText FirmwareTP {2};
++
++        // The mount's own status replies, published as-is (read-only) for clients that check them: :GU# (state,
++        // stall flag, home flag) on every poll, :Gh# (homed since power-up) every few polls. Applied on change only.
++        INDI::PropertyText MountStatusTP {2};
++        enum { STATUS_GU, STATUS_GH };
++        int m_HomeStatusPolls {0};
++        void publishStatus(int index, const char *reply);
+         enum
+         {
+             FIRMWARE_MODEL,
+-- 
+git
+

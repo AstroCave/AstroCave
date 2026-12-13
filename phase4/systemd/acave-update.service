@@ -1,0 +1,7 @@
+[Unit]
+Description=AstroCave: install the update the web page downloaded (signature, checksum and version checked here)
+
+[Service]
+Type=oneshot
+IgnoreSIGPIPE=no
+ExecStart=/usr/local/bin/acave-update apply

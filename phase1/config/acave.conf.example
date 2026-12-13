@@ -1,0 +1,35 @@
+# AstroCave phase 1 configuration. Copy to /etc/acave/acave.conf (or pass --config) and edit.
+# Shell KEY=value syntax; unknown keys are rejected.
+
+ACAVE_HOSTNAME=acave                 # also reachable as acave.local (mDNS)
+WIFI_COUNTRY=US                      # ISO 3166 code; required for Wi-Fi and the hotspot
+
+ADMIN_USER=                          # login user to administer the box; default: the user who ran sudo
+SERVICE_USER=acave                   # unprivileged account that later phases run INDI/PHD2/acave-api as
+
+# Data volume for captures. Pi 5: NVMe (/dev/nvme0n1) or USB SSD (/dev/sda).
+# Pi 4: USB 3 SSD (/dev/sda); the Pi 4 has no PCIe slot.
+# Empty = use a directory on the root filesystem (then the read-only overlay can't be enabled).
+DATA_DEVICE=
+DATA_FS=ext4                         # ext4 (recommended) or exfat (readable on Windows/macOS)
+DATA_MOUNT=/srv/acave/data
+
+# Hotspot used when no known Wi-Fi network is in range. PSK empty = generate a random one
+# (stored root-only in /etc/acave/hotspot.psk and printed once).
+HOTSPOT_SSID=                        # default: ACave-<last 4 of board serial>
+HOTSPOT_PSK=
+HOTSPOT_ADDRESS=10.0.0.1/24
+HOTSPOT_BAND=bg                      # bg = 2.4 GHz (works everywhere); a = 5 GHz
+HOTSPOT_CHANNEL=6
+HOTSPOT_FALLBACK_DELAY=45            # seconds to wait for a known network before starting the hotspot
+
+SSH_AUTHORIZED_KEYS_FILE=            # public key(s) to install for ADMIN_USER
+SSH_DISABLE_PASSWORD=yes             # only applied when ADMIN_USER has at least one authorized key
+
+SAMBA_ENABLE=yes                     # authenticated share of DATA_MOUNT (no guest access)
+FIREWALL_ENABLE=yes
+LAN_CIDRS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fd00::/8 fe80::/10"
+
+PI4_RTC_HAT=none                     # none | ds3231 (I2C RTC module); Pi 5 has a built-in RTC
+PI5_NVME_GEN3=no                     # yes = force PCIe gen 3 (faster, not officially certified)
+USBFS_MEMORY_MB=256                  # USB buffer for high-speed ZWO cameras

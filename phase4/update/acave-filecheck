@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""acave-filecheck: catch files a sudden reset left damaged.
+
+If the Pi restarts in the middle of an install, files not yet written to the card can come back as zeros, and
+acave-api then restarts over and over on "source code string cannot contain null bytes". A reset can also leave
+empty .py files. Used by phase4/setup.sh before and after it copies the service code.
+
+  acave-filecheck bad DIR...        list damaged files (exit 1 if any): text files holding NUL bytes, empty .py
+                                    files other than __init__.py
+  acave-filecheck same SRC DST      list files that differ between the package and the installed copy (exit 1)
+"""
+import filecmp
+import os
+import sys
+
+TEXT = (".py", ".html", ".js", ".css", ".toml", ".json", ".sh", ".service", ".txt", ".md")
+SKIP_DIRS = {"__pycache__"}
+
+
+def walk(top):
+    for root, dirs, files in os.walk(top):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        for f in sorted(files):
+            yield os.path.join(root, f)
+
+
+def damaged(path):
+    if not path.endswith(TEXT):
+        return ""
+    try:
+        size = os.path.getsize(path)
+        if size == 0:
+            return "empty" if path.endswith(".py") and os.path.basename(path) != "__init__.py" else ""
+        with open(path, "rb") as fh:
+            while True:
+                chunk = fh.read(1 << 20)
+                if not chunk:
+                    return ""
+                if b"\x00" in chunk:
+                    return "NUL bytes"
+    except OSError as exc:
+        return f"unreadable ({exc.strerror})"
+
+
+def bad(dirs):
+    found = 0
+    for top in dirs:
+        if not os.path.isdir(top):
+            print(f"{top}: missing")
+            found += 1
+            continue
+        for p in walk(top):
+            why = damaged(p)
+            if why:
+                print(f"{p}: {why}")
+                found += 1
+    return 1 if found else 0
+
+
+def same(src, dst):
+    found = 0
+    for p in walk(src):
+        rel = os.path.relpath(p, src)
+        q = os.path.join(dst, rel)
+        if not os.path.isfile(q):
+            print(f"{q}: missing")
+            found += 1
+        elif not filecmp.cmp(p, q, shallow=False):
+            print(f"{q}: differs from the package")
+            found += 1
+    return 1 if found else 0
+
+
+def main(argv):
+    if len(argv) >= 2 and argv[0] == "bad":
+        return bad(argv[1:])
+    if len(argv) == 3 and argv[0] == "same":
+        return same(argv[1], argv[2])
+    print("usage: acave-filecheck bad DIR... | same SRC DST", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

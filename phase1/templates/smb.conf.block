@@ -1,0 +1,16 @@
+[global]
+   server min protocol = SMB2_10
+   map to guest = never
+   restrict anonymous = 2
+   usershare allow guests = no
+
+[acave-data]
+   comment = AstroCave captures
+   path = @@DATA_MOUNT@@
+   valid users = @@@SERVICE_GROUP@@
+   read only = no
+   browseable = yes
+   guest ok = no
+   create mask = 0664
+   directory mask = 2775
+   force group = @@SERVICE_GROUP@@

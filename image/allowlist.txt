@@ -1,0 +1,8 @@
+# What a Raspberry Pi image may contain from this project: these paths only (stage.sh copies nothing else).
+# The ASIAIR research material (zips, reports, evidence/) and the tests never go into an image.
+phase1
+phase2
+phase3
+phase4
+image/firstboot
+README.md

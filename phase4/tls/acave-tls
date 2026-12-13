@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# acave-tls: HTTPS for the AstroCave page without the internet. Run as root (acave-tls.service at boot, and
+# phase 4 setup).
+#
+#   acave-tls ensure     make the Pi's own certificate authority (once), and a server certificate for its current
+#                        names and addresses (again when they change, or 60 days before it expires)
+#   acave-tls renamed    the same, then restart the page if the certificate changed (the rig's name, set on the page)
+#   acave-tls show       what the certificate covers and when it expires
+#
+# The authority's private key never leaves the Pi (/etc/acave/tls/ca.key, root only). People install the
+# authority's certificate (ca.crt, served at /tls/astrocave-ca.crt) once per computer or phone; from then on the
+# browser shows a normal padlock for https://NAME.local/, offline too. Public certificates (Let's Encrypt) cannot
+# be issued for .local names or home addresses.
+set -euo pipefail
+DIR="${ACAVE_TLS_DIR:-/etc/acave/tls}"
+SERVICE_GROUP="${ACAVE_TLS_GROUP:-acave}"
+DAYS=397            # a server certificate: under the 398 days browsers accept
+RENEW_DAYS=60
+CONF=/etc/acave/acave.conf
+NAMES="${ACAVE_TLS_NAMES:-/var/lib/acave/tls-names}"
+
+names() {   # the server certificate's subjectAltName list, one per line, sorted
+  local h; h="$(hostname -s 2>/dev/null || hostname)"
+  {
+    printf 'DNS:%s\nDNS:%s.local\nDNS:localhost\nIP:127.0.0.1\n' "$h" "$h"
+    { hostname -I 2>/dev/null || true; } | tr ' ' '\n' | { grep -E '^[0-9]+(\.[0-9]+){3}$' || true; } | sed 's/^/IP:/'
+    # the hotspot's address (phase 1), so https works in the field too
+    if [[ -r "$CONF" ]]; then
+      sed -n 's/^HOTSPOT_ADDRESS=\([0-9.]*\).*/IP:\1/p' "$CONF"
+    fi
+    # the rig's own name set on the page (e.g. pier1, pier1.home.arpa); written by the page's user,
+    # so only plain host names are taken
+    if [[ -r "$NAMES" ]]; then
+      { grep -E '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$' "$NAMES" || true; } \
+        | head -4 | sed 's/^/DNS:/'
+    fi
+  } | sed '/^IP:$/d' | sort -u || true
+}
+
+make_ca() {
+  install -d -m 755 "$DIR"
+  umask 077
+  openssl genrsa -out "$DIR/ca.key" 3072 2>/dev/null
+  openssl req -x509 -new -key "$DIR/ca.key" -sha256 -days 3650 -out "$DIR/ca.crt" \
+    -subj "/O=AstroCave/CN=AstroCave $(hostname -s) local authority" \
+    -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign"
+  chmod 600 "$DIR/ca.key"; chmod 644 "$DIR/ca.crt"
+  echo "acave-tls: made the certificate authority for $(hostname -s)"
+}
+
+make_server() {
+  local san tmp; san="$(names | paste -sd, -)"; tmp="$(mktemp -d)"
+  umask 077
+  openssl genrsa -out "$tmp/server.key" 2048 2>/dev/null
+  openssl req -new -key "$tmp/server.key" -subj "/O=AstroCave/CN=$(hostname -s).local" -out "$tmp/server.csr"
+  printf 'subjectAltName=%s\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' \
+    "$san" >"$tmp/ext"
+  openssl x509 -req -in "$tmp/server.csr" -CA "$DIR/ca.crt" -CAkey "$DIR/ca.key" -CAcreateserial \
+    -CAserial "$DIR/ca.srl" -days "$DAYS" -sha256 -extfile "$tmp/ext" -out "$tmp/server.crt" 2>/dev/null
+  install -m 640 -g "$SERVICE_GROUP" "$tmp/server.key" "$DIR/server.key"
+  install -m 644 "$tmp/server.crt" "$DIR/server.crt"
+  names >"$DIR/server.names"
+  chmod 644 "$DIR/server.names"   # read by the page (Settings -> Secure connection)
+  rm -rf "$tmp"
+  echo "acave-tls: server certificate for $san (valid $DAYS days)"
+}
+
+case "${1:-ensure}" in
+  ensure)
+    [[ $EUID -eq 0 || -n "${ACAVE_TLS_DIR:-}" ]] || { echo "acave-tls: run as root" >&2; exit 2; }
+    [[ -s "$DIR/ca.key" && -s "$DIR/ca.crt" ]] || make_ca
+    if [[ ! -s "$DIR/server.crt" || ! -s "$DIR/server.key" ]] \
+       || ! diff -q <(names) "$DIR/server.names" >/dev/null 2>&1 \
+       || ! openssl x509 -checkend $((RENEW_DAYS * 86400)) -noout -in "$DIR/server.crt" >/dev/null; then
+      make_server
+    else
+      chmod 644 "$DIR/server.names"   # an older acave-tls left it root-only
+      echo "acave-tls: server certificate is current"
+    fi ;;
+  renamed)   # the page set the rig's name (acave-tls-names.path): a new certificate, then the page restarts on it
+    before="$(stat -c %Y "$DIR/server.crt" 2>/dev/null || echo 0)"
+    "$0" ensure
+    if [[ "$(stat -c %Y "$DIR/server.crt" 2>/dev/null || echo 0)" != "$before" ]]; then
+      systemctl try-restart acave-api.service || true
+    fi ;;
+  show)
+    openssl x509 -in "$DIR/server.crt" -noout -subject -enddate -ext subjectAltName ;;
+  *) echo "usage: acave-tls ensure|renamed|show" >&2; exit 2 ;;
+esac

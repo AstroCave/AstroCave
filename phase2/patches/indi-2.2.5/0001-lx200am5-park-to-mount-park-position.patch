@@ -1,0 +1,237 @@
+diff -ru a/drivers/telescope/lx200am5.cpp b/drivers/telescope/lx200am5.cpp
+--- a/drivers/telescope/lx200am5.cpp	2026-10-20 11:21:48
++++ b/drivers/telescope/lx200am5.cpp	2026-10-20 13:03:18
+@@ -26,6 +26,7 @@
+ 
+ #include <libnova/transform.h>
+ 
++#include <algorithm>
+ #include <cmath>
+ #include <cstring>
+ #include <stdio.h>
+@@ -154,6 +155,12 @@
+     VariableSlewRateNP[0].fill("RATE", "Rate (x Sidereal)", "%.2f", 0.00, 1440.00, 0.01, 1440.00);
+     VariableSlewRateNP.fill(getDeviceName(), "VARIABLE_SLEW_RATE", "Variable Slew Rate", MOTION_TAB, IP_RW, 60, IPS_IDLE);
+ 
++    // ACave: how this driver parks, and the mount's raw park/home status replies
++    AcaveParkTP[0].fill("METHOD", "Park method", "mount park position (:hP#)");
++    AcaveParkTP[1].fill("PARK_STATUS", "Mount park status (:Gps#)", "");
++    AcaveParkTP[2].fill("HOME_STATUS", "Mount home status (:Gh#)", "");
++    AcaveParkTP.fill(getDeviceName(), "ACAVE_PARK", "ACave park", SITE_TAB, IP_RO, 60, IPS_IDLE);
++
+     return true;
+ }
+ 
+@@ -191,6 +198,9 @@
+ 
+         // Variable Slew Speed
+         defineProperty(VariableSlewRateNP);
++
++        defineProperty(AcaveParkTP);
++        updateAcaveParkStatus();
+     }
+     else
+     {
+@@ -217,6 +227,8 @@
+ 
+         // Variable Slew Speed
+         deleteProperty(VariableSlewRateNP);
++
++        deleteProperty(AcaveParkTP);
+     }
+ 
+     return true;
+@@ -284,6 +296,21 @@
+ {
+     if (dev != nullptr && strcmp(dev, getDeviceName()) == 0)
+     {
++        // ACave: the mount keeps its own park state (it ignores motion while parked, e.g. after a
++        // power cycle at the park position), independent of INDI's remembered flag. INDI only calls
++        // UnPark() when *it* thinks the mount is parked, so release the mount here on every UNPARK.
++        if (ParkSP.isNameMatch(name))
++        {
++            for (int i = 0; i < n; i++)
++            {
++                if (states[i] == ISS_ON && strcmp(names[i], "UNPARK") == 0 && !isParked())
++                {
++                    releaseMountPark();
++                    updateAcaveParkStatus();
++                }
++            }
++        }
++
+         // Mount Type
+         // updateProperty only calls the lambda when the value actually changes.
+         // When disconnected the lambda returns true so the selection is still saved.
+@@ -818,16 +845,66 @@
+ /////////////////////////////////////////////////////////////////////////////
+ bool LX200AM5::park()
+ {
+-    // JM 2025.11.08: Many users do not like default ZWO parking position
+-    // which is horizontal and does not go back to expected home position
+-    // with CW down and looking at celestial pole.
+-    // For now this is reverted now back to go back to that position instead
+-    // of parking until ZWO releases update for custom parking positions.
+-    return goHome();
+-    //return sendCommand(":hP#");
++    // ACave: park to the park position stored in the mount (ZWO's default, or the custom position
++    // set from ZWO's software). Upstream sends :hC# (home) here, which can hit a roll-off roof.
++    // Home stays available, separately, through TELESCOPE_HOME.
++    // The mount ignores :hP# while tracking (seen on an AM3): stop tracking first.
++    SetTrackEnabled(false);
++    return sendCommand(":hP#");
+ }
+ 
+ /////////////////////////////////////////////////////////////////////////////
++/// ACave: :Spu# answers one character without '#' ('1' = released). Read it, so it
++/// cannot end up in front of the next command's reply.
++/////////////////////////////////////////////////////////////////////////////
++bool LX200AM5::releaseMountPark()
++{
++    char res[2] = {0};
++    if (!sendCommand(":Spu#", res, -1, 1))
++    {
++        LOG_WARN("No reply to the unpark command (:Spu#).");
++        return false;
++    }
++    LOGF_INFO("Released the mount's own park state (:Spu# replied %c).", res[0]);
++    return true;
++}
++
++/////////////////////////////////////////////////////////////////////////////
++/// ACave: the mount's own park state from :Gps# ('2' = parked; '0' = not parked).
++/// Returns -1 when there is no usable reply.
++/////////////////////////////////////////////////////////////////////////////
++int LX200AM5::mountParkState()
++{
++    char res[DRIVER_LEN] = {0};
++    if (!queryRaw(":Gps#", res) || res[0] < '0' || res[0] > '9')
++        return -1;
++    return res[0] - '0';
++}
++
++/////////////////////////////////////////////////////////////////////////////
++/// ACave: read-only status query; the reply is published as-is.
++/////////////////////////////////////////////////////////////////////////////
++bool LX200AM5::queryRaw(const char *cmd, char *res)
++{
++    res[0] = '\0';
++    if (!sendCommand(cmd, res))
++        return false;
++    res[DRIVER_LEN - 1] = '\0';
++    return true;
++}
++
++void LX200AM5::updateAcaveParkStatus()
++{
++    char res[DRIVER_LEN] = {0};
++    AcaveParkTP[1].setText(queryRaw(":Gps#", res) ? res : "no reply");
++    AcaveParkTP[2].setText(queryRaw(":Gh#", res) ? res : "no reply");
++    AcaveParkTP.setState(IPS_OK);
++    AcaveParkTP.apply();
++    LOGF_INFO("Mount park status reply: <%s>, home status reply: <%s>", AcaveParkTP[1].getText(),
++              AcaveParkTP[2].getText());
++}
++
++/////////////////////////////////////////////////////////////////////////////
+ ///
+ /////////////////////////////////////////////////////////////////////////////
+ bool LX200AM5::setHome()
+@@ -877,6 +954,9 @@
+ /////////////////////////////////////////////////////////////////////////////
+ bool LX200AM5::Park()
+ {
++    parkPolls = parkStillPolls = parkWaitPolls = 0;
++    parkSawMotion = false;
++    parkGpsUnsupported = mountParkState() < 0;
+     bool rc = park();
+     if (rc)
+         TrackState = SCOPE_PARKING;
+@@ -888,8 +968,11 @@
+ /////////////////////////////////////////////////////////////////////////////
+ bool LX200AM5::UnPark()
+ {
++    // ACave: release the mount's own park state (no motion)
++    releaseMountPark();
+     TrackState = SCOPE_IDLE;
+     SetParked(false);
++    updateAcaveParkStatus();
+     return true;
+ }
+ 
+@@ -928,9 +1011,40 @@
+     }
+     else if (TrackState == SCOPE_PARKING)
+     {
+-        if (slewComplete)
++        // ACave: the mount's own park state (:Gps# = 2) when it reports one; otherwise judge by the
++        // position standing still (see parkPolls in the header). currentRA/currentDEC are from the
++        // previous poll.
++        const int mountState = parkGpsUnsupported ? -1 : mountParkState();
++        if (++parkWaitPolls > 300)   // ~5 minutes at the default 1 s poll
+         {
++            LOG_ERROR("Park did not complete within 5 minutes; giving up (the mount may still be moving).");
++            ParkSP.setState(IPS_ALERT);
++            ParkSP.apply();
++            TrackState = SCOPE_IDLE;
++        }
++        else if (mountState == 2)
++        {
+             SetParked(true);
++            updateAcaveParkStatus();
++        }
++        else if (mountState < 0)
++        {
++            double ha = rangeHA(get_local_sidereal_time(LocationNP[LOCATION_LONGITUDE].getValue()) - currentRA);
++            double dha = std::fabs(ha - parkLastHA);
++            dha = std::min(dha, 24.0 - dha) * 15.0;
++            // The mount reports RA in whole seconds (0.004 deg), so "still" allows a little more than that.
++            bool still = parkPolls > 0 && dha < 0.02 && std::fabs(currentDEC - parkLastDec) < 0.02;
++            if (parkPolls > 0 && (!still || !slewComplete))
++                parkSawMotion = true;
++            parkStillPolls = still ? parkStillPolls + 1 : 0;
++            parkLastHA = ha;
++            parkLastDec = currentDEC;
++            parkPolls++;
++            if ((parkSawMotion && parkStillPolls >= 3) || (!parkSawMotion && parkPolls > 10 && parkStillPolls >= 5))
++            {
++                SetParked(true);
++                updateAcaveParkStatus();
++            }
+         }
+     }
+     else
+diff -ru a/drivers/telescope/lx200am5.h b/drivers/telescope/lx200am5.h
+--- a/drivers/telescope/lx200am5.h	2026-10-20 11:21:48
++++ b/drivers/telescope/lx200am5.h	2026-10-20 13:03:18
+@@ -23,6 +23,7 @@
+ #include "lx200generic.h"
+ #include "indipropertyswitch.h"
+ #include "indipropertynumber.h"
++#include "indipropertytext.h"
+ 
+ class LX200AM5 : public LX200Generic
+ {
+@@ -155,6 +156,22 @@
+         bool goHome();
+         bool park();
+         bool setHome();
++
++        // ACave: park through the mount's own stored park position (:hP#), unpark with :Spu#,
++        // and publish the mount's raw park/home status replies (:Gps#, :Gh#) for clients to check.
++        bool queryRaw(const char *cmd, char *res);
++        void updateAcaveParkStatus();
++        INDI::PropertyText AcaveParkTP {3};
++        // Park completion: the mount's :GU# "N" (not slewing) can show right after :hP# and during
++        // pauses between axis moves, and may not show at all once parked. So parked = the position
++        // (hour angle, Dec) has stopped changing for several polls after having moved.
++        // Mounts that answer :Gps# ('2' = parked) are judged by that instead.
++        bool releaseMountPark();
++        int mountParkState();
++        bool parkGpsUnsupported {false};
++        int parkPolls {0}, parkStillPolls {0}, parkWaitPolls {0};
++        bool parkSawMotion {false};
++        double parkLastHA {0}, parkLastDec {0};
+ 
+         // Altitude Limits
+         bool setAltitudeLimitEnabled(bool enable);

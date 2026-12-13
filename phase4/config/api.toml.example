@@ -1,0 +1,90 @@
+# AstroCave phase 4: acave-api. Copy to /etc/acave/api.toml.
+# Device names (mount, cameras, power box) come from /etc/acave/devices.toml.
+
+[server]
+host = "0.0.0.0"        # the phase 1 firewall only lets the LAN reach port 8080
+port = 8080
+token = ""              # set a long random string to require it for every API call (the UI asks once)
+
+[mount]
+sync_time = true        # set the mount's clock and UTC offset from the Pi when it connects
+home_is_safe = false    # false: never send HOME, and stop the mount if any program starts the driver's
+                        # park/home (on ZWO AM3/AM5/AM7 INDI's "park" = go home). Keep false under a roof.
+guard_driver_park = true
+park_method = "auto"    # auto: with AstroCave's patched ZWO driver the mount parks itself (:hP#, the park position
+                        # stored in the mount, set in ZWO's app) and AstroCave checks the result against its saved
+                        # reference; with any other driver AstroCave slews to its saved position. "mount" | "acave"
+park_tolerance_deg = 1.0  # how close the mount must be to the saved park position to count as parked
+park_timeout_s = 240
+max_nudge_s = 10.0      # longest manual move per button press
+nudge_rates = ["0.25x", "0.5x", "1x", "2x", "4x", "8x", "20x", "60x", "720x", "1440x"]   # 720x/1440x (3 and 6 deg/s) are refused near the Sun
+default_nudge_rate = "20x"
+sun_avoid_deg = 20      # refuse gotos (including park) this close to the Sun
+
+[dew]
+# The power-box outputs the dew heaters are on, by name: "pwm:1"/"pwm:2" (the RCA dew outputs) or "dc:1".."dc:5"
+# (a 12 V barrel port; AstroCave switches it on for part of every cycle_s). Each heater has its own mode on the
+# page; its output is then run only by the dew control (manual on/off is refused). {} = no heaters.
+heaters = {}            # e.g. { "Main scope" = "pwm:1", "Guide scope" = "pwm:2" }
+heater = ""             # older single-heater form ("dc:5"), used when heaters is empty
+mode = "auto"           # starting mode: auto (from the probes) | fixed | off; the UI's choice is remembered
+fixed_percent = 50
+no_probe_percent = 50   # auto with no ambient probe plugged in (humidity unknown)
+full_below_c = 2.0      # optics within this of the dew point: full heat
+off_above_c = 6.0       # optics this far above the dew point: no heat (linear in between)
+max_percent = 100
+cycle_s = 120           # dc heaters only: on/off window
+min_switch_s = 15       # dc heaters only: shortest on or off period
+
+[solar]                 # Sun & Moon panel. Solar mode lifts the Sun limit above, so only turn it on for a rig
+enabled = false         # whose cameras ONLY ever see the Sun through a solar filter (e.g. an H-alpha solar scope)
+telescope = ""          # e.g. "60 mm H-alpha" (shown on the page)
+focal_mm = 0            # e.g. 500: pixel scale and the Sun's size in pixels on the page
+cameras = []            # INDI name prefixes of the solar-filtered camera(s), e.g. ["ZWO CCD ASI432"]: with any other
+                        # camera connected (another rig on this Pi) the Sun limit stays
+mount_models = []       # e.g. ["AM3"]: solar mode only on these mounts; [] = any
+confirm_hours = 6       # the operator's "every telescope is filtered or capped" confirmation lasts this long
+frames = 1000           # video defaults (SER files in <data_dir>/solar/<date>)
+exposure_ms = 2.0
+# gain = 100            # leave out to keep the camera's gain
+
+[camera]                # the main camera (devices.toml role "main_camera"); the guide camera belongs to PHD2
+max_exposure_s = 1800
+download_timeout_s = 60 # after an exposure ends, wait this long for the camera's file
+preview_width = 1600    # web preview JPEG width
+min_free_mb = 1000      # refuse to expose with less free space in data_dir
+focal_length_mm = 0     # main scope, written to FITS FOCALLEN (0: not set; plate solving will measure it)
+aperture_mm = 0
+live_timeout_s = 30     # Loop/live view stops this long after the page stops asking for it
+
+[guide]                 # guide camera live view and guiding buttons, through PHD2 (phase 3)
+enabled = true
+port = 4400             # PHD2 event server (instance 1)
+refresh_s = 2           # live view: fetch a guide frame at most this often (or once per guide exposure)
+view_timeout_s = 30     # stop fetching (and looping that AstroCave started) once the page has looked away this long
+loop_for_view = true    # opening the Guide view starts PHD2 looping if it is idle (never stops guiding)
+preview_width = 960
+reconnect_s = 10
+settle_px = 1.5         # Guide button: settle within this many pixels, for settle_s, within settle_timeout_s
+settle_s = 10
+settle_timeout_s = 60
+
+[health]                # notice silent failures, recover what can be recovered, show alarms on the page
+enabled = true
+min_input_volts = 11.0  # power box input outside this range: alarm (a few volts = 12 V supply missing)
+max_input_volts = 15.5
+link_errors = 10        # power-box serial errors within link_window_s that mean the USB link is dead
+link_window_s = 10
+reconnect_powerbox = true   # reopen the power box (its USB tty moved) and switch its outputs back on
+reconnect_devices = true    # reconnect cameras/focuser/wheel/mount that dropped off
+settle_s = 15           # a problem must last this long before AstroCave acts
+startup_grace_s = 90    # leave bring-up alone this long after the service starts
+retry_s = 30            # first retry gap, doubling per attempt up to retry_max_s
+retry_max_s = 300
+connect_timeout_s = 30
+
+[paths]
+state_dir = "/var/lib/acave"            # mount-park.json, dew.json and the latest preview live here
+data_dir = "/srv/acave/data"            # images, ASIAIR layout (Autorun/, Preview/, ...); the systemd unit
+                                        # allows writes here only (edit ReadWritePaths if you move it)
+devices_config = "/etc/acave/devices.toml"

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# acave-install-check: finish or repair an AstroCave install that a sudden reset cut short.
+#
+# If the Pi restarts during an install, files not yet on the card can come back as zeros, and acave-api then
+# restarts over and over ("source code string cannot contain null bytes") until install.sh is run again by
+# hand. install.sh therefore leaves /var/lib/acave/install.pending ("<package folder> <version>") while it runs and
+# removes it when the install is finished; /var/lib/acave/install.source names the last package installed.
+#
+#   acave-install-check boot     (acave-install-resume.service, before acave-api at boot) an install that never
+#                                finished: phase 4 run again from its package, once. Phases 1-3 are never run here:
+#                                if one of them did not finish, it says so and leaves it to: sudo ./install.sh
+#   acave-install-check repair   (acave-api-repair.service, acave-api's OnFailure=) acave-api keeps failing: phase 4
+#                                of the last package run again, once per version per boot, then acave-api started
+# Nothing here runs while an install is running (astrocave-install.service).
+set -uo pipefail
+STATE_DIR="${ACAVE_STATE_DIR:-/var/lib/acave}"
+STATE="$STATE_DIR/install.state"
+PENDING="$STATE_DIR/install.pending"
+SOURCE="$STATE_DIR/install.source"
+STAMP="$STATE_DIR/api-repair.last"
+LOG="${ACAVE_INSTALL_LOG:-/var/log/astrocave-install.log}"
+mode="${1:-}"
+
+say() { printf '%s acave-install-check %s: %s\n' "$(date '+%F %T')" "$mode" "$*" | tee -a "$LOG" 2>/dev/null || true; }
+done_phase() { [[ -f "$STATE" ]] && grep -qx "$1 $2" "$STATE"; }
+phase4() {   # package folder, version
+  local top="$1" ver="$2"
+  [[ -x "$top/phase4/setup.sh" ]] || { say "the package $top is gone: run its install again by hand"; return 1; }
+  say "running phase 4 of $ver again from $top"
+  if ACAVE_INSTALLER=1 "$top/phase4/setup.sh" --skip-packages >>"$LOG" 2>&1; then
+    sync
+    mkdir -p "$(dirname "$STATE")"
+    { grep -v '^phase4 ' "$STATE" 2>/dev/null || true; echo "phase4 $ver"; } >"$STATE.new" && mv -f "$STATE.new" "$STATE"
+    say "phase 4 of $ver done"
+    return 0
+  fi
+  say "phase 4 of $ver FAILED (the lines above say why): run sudo $top/install.sh by hand"
+  return 1
+}
+
+[[ $EUID -eq 0 || -n "${ACAVE_STATE_DIR:-}" ]] || { echo "run as root" >&2; exit 2; }
+if command -v systemctl >/dev/null && systemctl is-active --quiet astrocave-install 2>/dev/null; then
+  say "an install is running: nothing to do"; exit 0
+fi
+exec 9>"${ACAVE_LOCK:-/run/acave-install-check.lock}"
+flock -n 9 || { say "already running"; exit 0; }
+
+case "$mode" in
+  boot)
+    [[ -f "$PENDING" ]] || exit 0
+    read -r top ver <"$PENDING" || true
+    # once only: a phase 4 that fails (or resets the Pi again) is not retried at every boot
+    mv -f "$PENDING" "$PENDING.tried"
+    [[ -n "${top:-}" && -n "${ver:-}" ]] || { say "unreadable marker: run sudo ./install.sh by hand"; exit 0; }
+    say "the install of $ver did not finish (a reset or power loss?)"
+    for p in phase1 phase2 phase3; do
+      done_phase "$p" "$ver" || { say "$p of $ver did not finish: run sudo $top/install.sh by hand"; exit 0; }
+    done
+    phase4 "$top" "$ver" && rm -f "$PENDING.tried"
+    exit 0 ;;
+  repair)
+    [[ -f "$SOURCE" ]] || { say "no record of the last package: nothing to repair from"; exit 0; }
+    read -r top ver <"$SOURCE" || true
+    boot="$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)"
+    if [[ -f "$STAMP" && "$(cat "$STAMP")" == "$ver $boot" ]]; then
+      say "acave-api still failing after one repair of $ver this boot: not again (look: journalctl -u acave-api)"
+      exit 0
+    fi
+    echo "$ver $boot" >"$STAMP"
+    say "acave-api keeps failing: checking and reinstalling its files from $ver"
+    phase4 "$top" "$ver" || exit 0
+    systemctl reset-failed acave-api.service 2>/dev/null || true
+    systemctl --no-block start acave-api.service
+    exit 0 ;;
+  *) echo "usage: acave-install-check boot|repair" >&2; exit 2 ;;
+esac

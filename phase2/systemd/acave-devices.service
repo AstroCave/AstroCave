@@ -1,0 +1,20 @@
+[Unit]
+Description=AstroCave device bring-up (power box first) and orderly shutdown
+Requires=acave-indi.service
+After=acave-indi.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=acave
+Group=acave
+ExecStartPre=/bin/sleep 3
+ExecStart=/usr/local/bin/acave-devices --log-json bringup
+ExecStop=/usr/local/bin/acave-devices --log-json shutdown
+# exit 1 = some optional device didn't connect; keep the unit up so shutdown still runs
+SuccessExitStatus=1
+TimeoutStartSec=300
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+# name,ra,dec,size,sectors   (sectors optional, space separated; blank = all)
+name,ra,dec,size,sectors
+SouthCVZ,90.0,-66.5607,60,1 2 3
+NorthCVZ,270.0,66.5607,60,14 15 16

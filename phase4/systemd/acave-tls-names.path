@@ -1,0 +1,8 @@
+[Unit]
+Description=AstroCave: watch for a new rig name from the web page (the HTTPS certificate covers it)
+
+[Path]
+PathChanged=/var/lib/acave/tls-names
+
+[Install]
+WantedBy=multi-user.target

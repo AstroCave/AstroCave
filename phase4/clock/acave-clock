@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# acave-clock: set the Pi's clock from the web page's device (root; run by acave-clock.path).
+#
+# A Pi 4 has no clock battery: in the field, without internet or a GPS, it starts with the time it last saved,
+# and GoTo, plate solving and the Sun guard need the right time. The page sends its device's clock; the web
+# service leaves the difference (seconds) in /var/lib/acave/clock.proposed. This applies it only when nothing
+# better keeps time (no NTP or GPS sync), only for a request under 2 minutes old, and saves it for the next boot.
+set -euo pipefail
+REQ=/var/lib/acave/clock.proposed
+RESULT=/var/lib/acave/clock.json
+say() {   # ok(true/false) message
+  printf '{"ok": %s, "message": "%s", "utc": "%s"}\n' "$1" "$2" "$(date -u +%FT%TZ)" >"$RESULT.tmp" && mv "$RESULT.tmp" "$RESULT"
+  rm -f "$REQ"; [[ "$1" == true ]] || exit 1
+}
+[[ "${1:-}" == apply ]] || { echo "usage: acave-clock apply" >&2; exit 2; }
+[[ $EUID -eq 0 ]] || { echo "acave-clock: run as root" >&2; exit 2; }
+[[ -f "$REQ" ]] || exit 0
+age=$(( $(date +%s) - $(stat -c %Y "$REQ") ))
+(( age >= 0 && age <= 120 )) || say false "the request is too old: send it again"
+offset="$(python3 -c 'import json,sys; v=float(json.load(open(sys.argv[1]))["offset_s"]); assert abs(v) < 3.2e8; print(int(round(v)))' "$REQ")" \
+  || say false "not a valid clock request"
+if [[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" == yes ]]; then
+  say false "the Pi's clock is already synchronised (internet or GPS): left as it is"
+fi
+(( offset > -2 && offset < 2 )) && say true "already within a second or two"
+date -s "@$(( $(date +%s) + offset ))" >/dev/null
+command -v fake-hwclock >/dev/null && fake-hwclock save >/dev/null 2>&1 || true
+say true "clock moved by ${offset} s to $(date -u '+%F %T') UTC"

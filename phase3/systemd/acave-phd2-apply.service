@@ -1,0 +1,8 @@
+[Unit]
+Description=AstroCave: point PHD2 at the guide camera, mount and guide scope the web page asks for
+After=acave-phd2.service
+
+[Service]
+Type=oneshot
+IgnoreSIGPIPE=no
+ExecStart=/usr/local/bin/acave-guide apply-gear

@@ -1,0 +1,44 @@
+From 8369902af857bac248370e112784a4039f06a0d3 Mon Sep 17 00:00:00 2001
+From: AstroCave <noreply@astrocave.org>
+Subject: [PATCH] lx200am5: define the custom park switch so clients can see
+ where Park goes
+
+---
+ drivers/telescope/lx200am5.cpp | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/telescope/lx200am5.cpp b/drivers/telescope/lx200am5.cpp
+index a07a025..001bda2 100644
+--- a/drivers/telescope/lx200am5.cpp
++++ b/drivers/telescope/lx200am5.cpp
+@@ -203,6 +203,10 @@ bool LX200AM5::updateProperties()
+         defineProperty(VariableSlewRateNP);
+ 
+         defineProperty(FirmwareTP);
++
++        // Show whether Park goes to the custom park position or home, so clients can check before parking.
++        if (hasCustomParkPosition())
++            defineProperty(CustomParkSP);
+     }
+     else
+     {
+@@ -231,6 +235,7 @@ bool LX200AM5::updateProperties()
+         deleteProperty(VariableSlewRateNP);
+ 
+         deleteProperty(FirmwareTP);
++        deleteProperty(CustomParkSP);
+     }
+ 
+     return true;
+@@ -368,7 +373,7 @@ bool LX200AM5::ISNewSwitch(const char *dev, const char *name, ISState *states, c
+             }, true);
+         }
+ 
+-        // Custom park position, only received when the config is loaded.
++        // Custom park position: loaded from the config, or set by a client.
+         if (CustomParkSP.isNameMatch(name))
+         {
+             CustomParkSP.update(states, names, n);
+-- 
+git
+

@@ -1,0 +1,8 @@
+[Unit]
+Description=AstroCave: watch for a PHD2 gear request from the web page
+
+[Path]
+PathExists=/var/lib/acave/phd2-gear.proposed
+
+[Install]
+WantedBy=multi-user.target

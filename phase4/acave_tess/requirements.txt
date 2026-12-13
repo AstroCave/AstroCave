@@ -1,0 +1,12 @@
+# Pinned: the versions installed on the processing computer, each published before 27 Oct 2026
+# (pip install --uploaded-prior-to). Licences: BSD-3 (numpy, scipy, astropy, astroquery, pandas, scikit-learn,
+# joblib), matplotlib's BSD-style licence, Apache-2.0 (requests): all can be combined with GPL-3.0.
+numpy==2.5.4
+scipy==1.18.1
+astropy==8.0.2
+astroquery==0.4.11
+pandas==3.1.0
+matplotlib==3.11.2
+requests==2.34.2
+scikit-learn==1.9.1
+joblib==1.6.0

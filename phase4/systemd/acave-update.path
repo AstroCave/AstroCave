@@ -1,0 +1,8 @@
+[Unit]
+Description=AstroCave: watch for an update request from the web page
+
+[Path]
+PathExists=/var/lib/acave/update.proposed
+
+[Install]
+WantedBy=multi-user.target

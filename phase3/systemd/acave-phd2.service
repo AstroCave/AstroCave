@@ -1,0 +1,19 @@
+[Unit]
+Description=AstroCave PHD2 guider (headless on a virtual display; event server on localhost:4400)
+Wants=acave-indi.service
+After=acave-indi.service
+
+[Service]
+User=acave
+Group=acave
+SupplementaryGroups=dialout plugdev video
+Environment=HOME=/var/lib/acave
+WorkingDirectory=/var/lib/acave
+# PHD2 is a wxWidgets GUI program: xvfb-run gives it a private X server that nobody can connect to.
+ExecStart=/usr/bin/xvfb-run -a -s "-screen 0 1280x1024x24 -nolisten tcp" /usr/bin/phd2 -i 1
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

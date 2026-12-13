@@ -1,0 +1,9 @@
+[Unit]
+Description=AstroCave: periodic hotspot/known-network check
+
+[Timer]
+OnBootSec=@@DELAY@@s
+OnUnitActiveSec=120s
+
+[Install]
+WantedBy=timers.target

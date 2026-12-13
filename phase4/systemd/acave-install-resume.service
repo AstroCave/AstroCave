@@ -1,0 +1,14 @@
+[Unit]
+Description=AstroCave: finish an install a reset cut short (phase 4 again, once)
+# a reset mid-install can leave zero-filled files and acave-api crash-looping
+ConditionPathExists=/var/lib/acave/install.pending
+After=local-fs.target
+Before=acave-api.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/acave-install-check boot
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,50 @@
+PHD2 version 2.6.14 [Linux], Log version 2.5. Log enabled at 2026-10-22 17:33:57
+
+Calibration Begins at 2026-10-23 05:58:34
+Equipment Profile = ACave
+Mount = INDI Mount [ZWO AM5], Calibration Step = 1800 ms, Calibration Distance = 25 px, Assume orthogonal axes = no
+Direction,Step,dx,dy,x,y,Dist
+West,0,0.000,0.000,773.136,519.540,0.000
+West calibration complete. Angle = -33.2 deg, Rate = 1.526 px/sec, Parity = N/A
+Calibration complete, mount = INDI Mount [ZWO AM5].
+
+Guiding Begins at 2026-10-23 06:01:27
+Equipment Profile = ACave
+Dither = both axes, Dither scale = 1.000, Image noise reduction = none, Guide-frame time lapse = 0, Server enabled
+Pixel scale = 6.45 arc-sec/px, Binning = 1, Focal length = 120 mm
+Search region = 15 px, Star mass tolerance = 50.0%, Multi-star mode, list size = 12
+ Camera = INDI Camera [ZWO CCD ASI120MM-S], full size = 1280 x 960, no dark, no defect map, pixel size = 3.8 um
+Exposure = 2000 ms
+Mount = INDI Mount [ZWO AM5], connected, guiding enabled, xAngle = -33.2, xRate = 1.526, yAngle = 54.8, yRate = 1.884, parity = ?/?
+Norm rates RA = 10.5"/s @ dec 0, Dec = 12.1"/s; ortho.err. = 2.0 deg
+X guide algorithm = Hysteresis, Hysteresis = 0.350, Aggression = 0.650, Minimum move = 0.200
+Y guide algorithm = Resist Switch, Minimum move = 0.200 Aggression = 100% FastSwitch = enabled
+Backlash comp = disabled, pulse = 0 ms
+Max RA duration = 2500, Max DEC duration = 2500, DEC guide mode = Auto
+RA Guide Speed = Unknown, Dec Guide Speed = Unknown, Cal Dec = 20.9, Last Cal Issue = None, Timestamp = Fri 23 Oct 2026 10:01:27 UTC
+RA = 7.51 hr, Dec = 20.9 deg, Hour angle = 0.11 hr, Pier side = East, Rotator pos = N/A, Alt = 64.8 deg, Az = 183.7 deg
+Lock position = 771.892, 520.166, Star position = 783.482, 517.153, HFD = 4.79 px
+Frame,Time,mount,dx,dy,RARawDistance,DECRawDistance,RAGuideDistance,DECGuideDistance,RADuration,RADirection,DECDuration,DECDirection,XStep,YStep,StarMass,SNR,ErrorCode
+INFO: SETTLING STATE CHANGE, Settling started
+1,6.378,"Mount",11.539,-3.054,11.330,3.354,4.787,3.354,2500,W,1780,S,,,929231,273.44,0
+2,11.626,"Mount",5.818,-3.169,6.604,0.297,3.879,0.297,1200,E,157,N,,,989720,274.04,0
+INFO: SETTLING STATE CHANGE, Settling complete
+3,15.484,"Mount",1.889,-0.897,0.100,0.209,1.758,0.209,0,,0,,,,977800,296.86,0
+4,17.195,"Mount",0.804,-0.273,-0.100,-0.200,0.747,0.000,0,,0,,,,1006991,258.96,0
+INFO: DITHER by 1.234, -0.567, new lock pos = 773.126, 519.599
+5,19.931,"DROP",,,,,,,,,,,,,0,0.00,2,"Star lost - low SNR"
+6,22.098,"DROP",,,,,,,,,,,,,0,0.00,2,"Star lost - low SNR"
+7,29.013,"Mount",-0.273,-0.049,0.100,0.200,-0.171,0.000,112,E,0,,,,980453,303.85,0
+Guiding Ends at 2026-10-23 06:02:00
+
+Guiding Begins at 2026-10-24 01:00:00
+Equipment Profile = AM3 rig
+Pixel scale = 2.00 arc-sec/px, Binning = 1, Focal length = 400 mm
+Exposure = 1000 ms
+Mount = INDI Mount [ZWO AM3], connected, guiding enabled, xAngle = 10.0, xRate = 1.0, yAngle = 100.0, yRate = 1.0, parity = ?/?
+X guide algorithm = Hysteresis, Hysteresis = 0.100, Aggression = 0.700, Minimum move = 0.200
+Y guide algorithm = Resist Switch, Minimum move = 0.200 Aggression = 100% FastSwitch = enabled
+Max RA duration = 2500, Max DEC duration = 2500, DEC guide mode = North
+Frame,Time,mount,dx,dy,RARawDistance,DECRawDistance,RAGuideDistance,DECGuideDistance,RADuration,RADirection,DECDuration,DECDirection,XStep,YStep,StarMass,SNR,ErrorCode
+1,1.0,"Mount",0,0,0.300,0.100,0,0,0,,0,,,,1000,50.0,0
+2,2.0,"Mount",0,0,0.300,0.100,0,0,0,,0,,,,1000,50.0,0

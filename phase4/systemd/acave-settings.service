@@ -1,0 +1,8 @@
+[Unit]
+Description=AstroCave: finish a settings import (PHD2 profile, /etc/acave files if asked), restart AstroCave and PHD2
+
+[Service]
+Type=oneshot
+IgnoreSIGPIPE=no
+Environment=PYTHONPATH=/opt/acave/phase4:/opt/acave/phase2
+ExecStart=/usr/bin/python3 -m acave_api.settingsxfer apply

@@ -1,0 +1,6 @@
+# name,ra,dec,disc_date,type   (validation list; ra/dec in degrees or sexagesimal)
+# Positions/dates from discovery reports; check them against TNS before relying on results.
+name,ra,dec,disc_date,type
+ASASSN-18tb,64.525625,-63.615744,2018-08-21,SN Ia
+ASASSN-19bt,105.047542,-66.040333,2019-01-29,TDE
+YZ Ret,59.623125,-54.778111,2020-07-15,Nova

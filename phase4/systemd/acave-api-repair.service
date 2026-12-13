@@ -1,0 +1,7 @@
+[Unit]
+Description=AstroCave: acave-api keeps failing: reinstall its files from the last package (once per boot)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/acave-install-check repair
+TimeoutStartSec=15min

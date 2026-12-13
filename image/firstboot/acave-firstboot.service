@@ -1,0 +1,15 @@
+[Unit]
+Description=AstroCave first boot: this Pi's own hostname, SSH keys and hotspot passphrase, then setup
+ConditionPathExists=/etc/acave/firstboot-pending
+After=NetworkManager.service systemd-machine-id-commit.service
+Wants=NetworkManager.service
+Before=acave-netfallback.timer
+
+[Service]
+Type=oneshot
+ExecStart=/opt/acave/src/image/firstboot/acave-firstboot.sh
+TimeoutStartSec=1800
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

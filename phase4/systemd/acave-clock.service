@@ -1,0 +1,7 @@
+[Unit]
+Description=AstroCave: set the clock from the web page's device (only without NTP or GPS time)
+
+[Service]
+Type=oneshot
+IgnoreSIGPIPE=no
+ExecStart=/usr/local/bin/acave-clock apply

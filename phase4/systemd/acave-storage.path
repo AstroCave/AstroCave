@@ -1,0 +1,8 @@
+[Unit]
+Description=AstroCave: watch for a data-drive request from the web page
+
+[Path]
+PathExists=/var/lib/acave/storage.proposed
+
+[Install]
+WantedBy=multi-user.target

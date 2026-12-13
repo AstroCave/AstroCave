@@ -1,0 +1,35 @@
+# What the public source release contains: these paths only (stage-release.sh copies nothing else).
+# Never: the ASIAIR research material (zips, reports, evidence/), PI-STACK-DESIGN.md, local state or keys.
+phase1
+phase2
+phase3
+phase4
+processing
+image/README.md
+INSTALL.md
+install.sh
+image/allowlist.txt
+image/release-allowlist.txt
+image/stage.sh
+image/stage-release.sh
+image/build-package.sh
+image/publish-music.sh
+image/check-staged.sh
+image/seal.sh
+image/firstboot
+tests/image
+tests/phase1
+tests/phase2
+tests/phase3
+tests/phase4
+tests/processing   # not tests/roof or tests/harness: their code stays private
+README.md
+CHANGELOG-public.md->CHANGELOG.md   # public notes; the full history stays private
+LICENSE
+NOTICE.md
+docs/USER-GUIDE.md
+docs/API.md
+CONTRIBUTING.md
+SECURITY.md
+image/public-overrides/phase2/patches/indi/0001-lx200am5-show-custom-park.patch->phase2/patches/indi/0001-lx200am5-show-custom-park.patch   # neutral author header, same code
+image/public-overrides/phase2/patches/indi/0002-lx200am5-publish-status.patch->phase2/patches/indi/0002-lx200am5-publish-status.patch   # neutral author header, same code

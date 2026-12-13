@@ -1,0 +1,23 @@
+[Unit]
+Description=AstroCave INDI server (drivers from /etc/acave/indi.env)
+After=network.target
+Documentation=file:///opt/acave/README.md
+
+[Service]
+User=acave
+Group=acave
+SupplementaryGroups=dialout plugdev video
+EnvironmentFile=/etc/acave/indi.env
+# INDI has no bind-address option; port 7624 is kept LAN-closed by the phase 1 firewall.
+# Control FIFO: AstroCave restarts single drivers ("stop X" / "start X") without touching the others
+RuntimeDirectory=acave-indi
+RuntimeDirectoryMode=0750
+ExecStartPre=/usr/bin/mkfifo -m 0660 /run/acave-indi/control
+ExecStart=/usr/bin/indiserver -v -p 7624 -r 3 -f /run/acave-indi/control $ACAVE_INDI_DRIVERS
+Restart=on-failure
+RestartSec=5
+# Drivers keep their per-device config in ~acave/.indi
+WorkingDirectory=/var/lib/acave
+
+[Install]
+WantedBy=multi-user.target

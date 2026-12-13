@@ -1,0 +1,9 @@
+[Unit]
+Description=AstroCave: set up gpsd for a GPS plugged in after installation
+After=network-online.target
+
+[Service]
+Type=oneshot
+# setup's GPS step only (written by phase4/setup.sh, so it always runs the installed version)
+ExecStartPre=/bin/sleep 3
+ExecStart=/usr/local/bin/acave-gps-setup

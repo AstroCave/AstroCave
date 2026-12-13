@@ -1,0 +1,41 @@
+# AstroCave phase 3: guiding (PHD2) and plate solving (ASTAP). Copy to /etc/acave/guiding.toml.
+# After changing [guide], regenerate PHD2's profile: sudo ./setup.sh --skip-build --reset-profile
+
+[phd2]
+host = "127.0.0.1"
+port = 4400                       # PHD2 event server (localhost only; the firewall keeps it closed)
+instance = 1
+timeout = 10
+
+[guide]
+camera = "ZWO CCD ASI120MM-S"     # exact INDI device name; AstroCave sets it to the guide camera it finds
+mount = "ZWO AM5"                 # receives the guide pulses (INDI's ZWO AM5 driver also drives the AM3)
+indi_host = "localhost"
+indi_port = 7624
+focal_length_mm = 120             # GUIDE scope; AstroCave sets it from Optics (web page setup)
+pixel_size_um = 3.75              # the guide camera's; AstroCave sets it from the camera
+exposure_ms = 2000
+settle_pixels = 1.5               # settled when within this many guide pixels...
+settle_time_s = 10                # ...for this long...
+settle_timeout_s = 60             # ...or give up after this long
+
+[solver]
+astap = "/opt/astap/astap_cli"
+database_dir = "/opt/astap"
+setup = "main"                    # used when the image's FITS header has no focal length / pixel scale
+search_radius_deg = 30            # around the mount's position; blind solves use 180
+downsample = 0                    # 0 = let ASTAP choose
+timeout_s = 120
+
+# One table per scope + camera. The solver needs the field height: give focal_length_mm with
+# sensor_height_mm (short side: pixels x pixel size, unchanged by binning), or fov_deg directly.
+# Choose one per solve with: acave-solve IMAGE --setup NAME   (list them: acave-solve --list-setups)
+# Images whose header records FOCALLEN and XPIXSZ (most capture programs) need no setup,
+# and anything that does not solve with an assumed field is retried with ASTAP's own field search.
+[solver.setups.main]
+focal_length_mm = 1092.8          # example main scope; frames AstroCave saves carry their own
+sensor_height_mm = 6.26           # e.g. 2160 px x 2.9 um  -> field 0.33 deg x 0.58 deg
+
+# [solver.setups.second]          # your other scope: uncomment and fill in
+# focal_length_mm = 400
+# sensor_height_mm = 6.26

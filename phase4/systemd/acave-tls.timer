@@ -1,0 +1,10 @@
+[Unit]
+Description=AstroCave: renew the HTTPS certificate when it nears expiry or the Pi's names change
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

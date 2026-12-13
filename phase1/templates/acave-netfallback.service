@@ -1,0 +1,8 @@
+[Unit]
+Description=AstroCave: start the Wi-Fi hotspot when no known network is available
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/acave-netfallback

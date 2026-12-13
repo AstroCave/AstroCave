@@ -1,0 +1,8 @@
+[Unit]
+Description=AstroCave: watch for a clock request from the web page
+
+[Path]
+PathExists=/var/lib/acave/clock.proposed
+
+[Install]
+WantedBy=multi-user.target

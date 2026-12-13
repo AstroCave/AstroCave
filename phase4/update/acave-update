@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# acave-update: install the AstroCave update the web page downloaded (root; run by acave-update.path).
+#
+# The web service runs unprivileged and is not trusted to say what is safe to install. It leaves the release's
+# manifest, its signature and the package in /var/lib/acave/updates/ and asks with update.proposed; this
+# checks everything again for itself before it runs the package's install.sh:
+#   * the manifest's signature against the release key installed with AstroCave (Ed25519),
+#   * the package's SHA-256 and size against the signed manifest,
+#   * a newer version than the one installed (no downgrades),
+#   * every path in the package inside astrocave-VERSION/ (nothing absolute, no "..").
+# The outcome goes to /var/lib/acave/update.json for the page.
+set -euo pipefail
+STATE=/var/lib/acave
+DIR="$STATE/updates"
+REQ="$STATE/update.proposed"
+RESULT="$STATE/update.json"
+PUB="${ACAVE_RELEASE_KEY:-/opt/acave/phase4/acave_api/data/release-pubkey.pem}"
+SRC=/opt/acave/src
+version=""
+
+result() {   # ok(true/false) message
+  python3 - "$1" "$2" "$version" "$RESULT" <<'EOF'
+import json, sys, time
+ok, msg, ver, path = sys.argv[1] == "true", sys.argv[2], sys.argv[3], sys.argv[4]
+with open(path + ".tmp", "w") as f:
+    json.dump({"ok": ok, "message": msg, "version": ver, "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, f)
+import os; os.replace(path + ".tmp", path)
+EOF
+}
+fail() { echo "acave-update: $*" >&2; result false "$*"; rm -f "$REQ"; exit 1; }
+
+[[ "${1:-}" == apply ]] || { echo "usage: acave-update apply" >&2; exit 2; }
+[[ $EUID -eq 0 ]] || { echo "acave-update: run as root" >&2; exit 2; }
+[[ -f "$REQ" ]] || exit 0
+[[ -s "$PUB" ]] || fail "no release key at $PUB"
+# work on root's own copies: the web service owns $DIR and must not be able to swap a file after it is checked
+work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+cp -- "$DIR/latest.json" "$DIR/latest.json.sig" "$REQ" "$work/" 2>/dev/null || fail "the update files are missing"
+DIR="$work"; REQ_COPY="$work/$(basename "$REQ")"
+
+openssl pkeyutl -verify -pubin -inkey "$PUB" -rawin -in "$DIR/latest.json" -sigfile "$DIR/latest.json.sig" \
+  >/dev/null 2>&1 || fail "the release manifest's signature does not match AstroCave's release key: not installed"
+
+read -r version file sha size < <(python3 - "$DIR/latest.json" "$REQ_COPY" <<'EOF'
+import json, re, sys
+m = json.load(open(sys.argv[1])); r = json.load(open(sys.argv[2]))
+v, f = str(m["version"]), str(m["file"])
+assert re.fullmatch(r"[0-9]+(\.[0-9]+){1,3}(-[a-z0-9.]+)?", v), "version"
+assert f == f"astrocave-{v}.tar.gz", "file name"
+assert str(r.get("version")) == v, "the request is for another version"
+print(v, f, str(m["sha256"]).lower(), int(m["size"]))
+EOF
+) || fail "the release manifest is not valid"
+
+[[ -f "$STATE/updates/$file" ]] || fail "package $file not downloaded"
+cp -- "$STATE/updates/$file" "$work/$file"
+pkg="$work/$file"
+[[ "$(stat -c %s "$pkg")" == "$size" ]] || fail "package size differs from the signed manifest"
+[[ "$(sha256sum "$pkg" | cut -d' ' -f1)" == "$sha" ]] || fail "package checksum differs from the signed manifest"
+
+current="$(sed -n 's/^VERSION = "\([^"]*\)".*/\1/p' /opt/acave/phase4/acave_api/app.py 2>/dev/null || true)"
+# a second request for the version just installed (two "install" presses close together) is done
+# already, not a failure: otherwise acave-update.service fails ("X is not newer than X")
+if [[ -n "$current" && "$version" == "$current" ]]; then
+  echo "acave-update: $version is already installed: nothing to do"
+  result true "$version is already installed"; rm -f "$REQ"; exit 0
+fi
+python3 - "$version" "${current:-0}" <<'EOF' || fail "$version is not newer than the installed ${current:-version}"
+import re, sys
+key = lambda v: [int(x) for x in re.findall(r"\d+", v.split("-")[0])]
+sys.exit(0 if key(sys.argv[1]) > key(sys.argv[2]) else 1)
+EOF
+
+top="astrocave-$version"
+# listed once into a variable, then checked: no pipe that an early "grep -q" could cut short (a cut pipe plus
+# pipefail would make the test fail open)
+list="$(tar tzf "$pkg")" || fail "the package cannot be read"
+outside="$(grep -Ev "^$top(/|$)" <<<"$list" || true)"
+dotdot="$(grep -E '(^|/)\.\.(/|$)' <<<"$list" || true)"
+[[ -z "$outside" && -z "$dotdot" ]] || fail "the package has paths outside $top/: not installed"
+install -d -m 755 "$SRC"
+rm -rf "${SRC:?}/$top"
+tar xzf "$pkg" -C "$SRC" --no-same-owner --no-same-permissions
+chmod -R u+rwX,go+rX,go-w "$SRC/$top"
+# keep this release and the one installed now (to go back to); older unpacked releases only take space, about
+# 100 MB each, and an update needs 8 GB free
+for old in "$SRC"/astrocave-*; do
+  [[ -d "$old" ]] || continue
+  case "${old##*/}" in "$top"|"astrocave-${current:-none}") ;; *) rm -rf "${old:?}" ;; esac
+done
+rm -f "$REQ"
+echo "acave-update: installing $version from $SRC/$top"
+rm -rf "$work"; trap - EXIT
+# install.sh checks the Pi, then starts the install as its own background job and returns: its result is the
+# start's. Recorded only after it (else "installing" could show although install.sh refused to start)
+if out="$("$SRC/$top/install.sh" --yes --no-follow 2>&1)"; then
+  printf '%s\n' "$out"
+  result true "installing $version (log: /var/log/astrocave-install.log)"
+else
+  printf '%s\n' "$out" >&2
+  fail "the installer did not start: $(grep -m1 '^install:' <<<"$out" || tail -1 <<<"$out")"
+fi

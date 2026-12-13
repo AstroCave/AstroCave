@@ -1,0 +1,7 @@
+[Unit]
+Description=AstroCave: HTTPS certificate for the rig's new name, then the page restarts on it
+
+[Service]
+Type=oneshot
+IgnoreSIGPIPE=no
+ExecStart=/usr/local/bin/acave-tls renamed

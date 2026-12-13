@@ -1,0 +1,4 @@
+# AstroCave: a USB GPS plugged in after installation gets gpsd (and GPS time) without running setup by hand.
+# Matched by what it is (its USB name, or u-blox's vendor id), never by the socket it is plugged into.
+ACTION=="add", SUBSYSTEM=="tty", ENV{ID_SERIAL}=="*GPS*|*GNSS*|*gps*|*gnss*|*u-blox*|*ublox*|*SiRF*|*GlobalSat*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="acave-gps-hotplug.service"
+ACTION=="add", SUBSYSTEM=="tty", ENV{ID_VENDOR_ID}=="1546", TAG+="systemd", ENV{SYSTEMD_WANTS}+="acave-gps-hotplug.service"

@@ -1,0 +1,63 @@
+{
+ "from": "the earlier stand-alone processing tools and PixInsight scripts, left as they were",
+ "changes": {
+  "stack_night.py": [
+   "the release's phase4/phase2 (was a fixed checkout)",
+   "the paired rig (was a fixed address)",
+   "every request carries this computer's key"
+  ],
+  "gallery_upload.py": [
+   "the paired rig (was a fixed host)",
+   "every request carries this computer's key"
+  ],
+  "calib_match.py": [
+   "(unchanged copy)"
+  ],
+  "xisf_read.py": [
+   "(unchanged copy)"
+  ],
+  "mosaic_blend.py": [
+   "panels scaled by each star's total light (not its peak: seeing-proof) and offset by the median of 64-px sky blocks",
+   "optional tilted sky plane along the join (--sky plane, off by default)"
+  ],
+  "finalize.py": [
+   "NAS folder from the companion's settings",
+   "SMB (smbfs/cifs) or NFS, never AFP",
+   "working folder: the companion's",
+   "destination gallery | nas | both",
+   "keep working files setting",
+   "Linux Trash"
+  ],
+  "pi_stack.py": [
+   "PixInsight and its scripts from the companion",
+   "focal length and pixel size from the frames' headers",
+   "Gaia folder from settings"
+  ],
+  "mosaic.py": [
+   "PixInsight and its scripts from the companion",
+   "warns when the panels were shot through different filters",
+   "one camera angle per panel (angle_groups.py, CAMANGLE)",
+   "warns when a panel is much shallower than the deepest (coverage.py)"
+  ],
+  "angle_groups.py": [
+   "new: keep a panel's largest same-angle group"
+  ],
+  "coverage.py": [
+   "new: total exposure per panel; a panel under half of the deepest is named"
+  ]
+ },
+ "pixinsight scripts": {
+  "stack.js": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "process.js": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "finish_standard.js": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "finish_nebula.js": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "spcc_user_all.json": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "mosaic/common.jsh": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "mosaic/stack_panels.js": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "mosaic/prep_panels.js": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "mosaic/reproject.js": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "mosaic/finish_mosaic.js": "PixInsight's folder and the scripts folder filled in at setup (were fixed paths)",
+  "finish_nebula_norc.js": "new: the nebula preset without the AI tools (finish_nebula.js unchanged)",
+  "mosaic/finish_mosaic_norc.js": "new: the mosaic finish without the AI tools (finish_mosaic.js unchanged)"
+ }
+}

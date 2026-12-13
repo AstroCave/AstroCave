@@ -1,0 +1,8 @@
+[Unit]
+Description=AstroCave: prepare the disk chosen on the web page as the data drive (format if asked, mount, permissions)
+
+[Service]
+Type=oneshot
+IgnoreSIGPIPE=no
+Environment=PYTHONPATH=/opt/acave/phase4:/opt/acave/phase2
+ExecStart=/usr/bin/python3 -m acave_api.diskprep apply

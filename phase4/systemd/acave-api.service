@@ -1,0 +1,31 @@
+[Unit]
+Description=AstroCave API and web UI (https on 443, http on 8080)
+Wants=acave-indi.service acave-tls.service
+After=acave-indi.service acave-devices.service network-online.target acave-tls.service
+# damaged files after a reset mid-install can restart it hundreds of times. 8 failed starts in 2 min:
+# stop, and acave-api-repair reinstalls the files from the last package (once per boot), then starts it again
+StartLimitIntervalSec=120
+StartLimitBurst=8
+OnFailure=acave-api-repair.service
+
+[Service]
+User=acave
+Group=acave
+Environment=PYTHONPATH=/opt/acave/phase4:/opt/acave/phase2:/opt/acave/phase3
+Environment=HOME=/var/lib/acave
+WorkingDirectory=/var/lib/acave
+ExecStart=/usr/bin/python3 -m acave_api --config /etc/acave/api.toml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+# https on the standard port 443 (as the unprivileged acave user): only this one capability
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+ProtectSystem=strict
+# frames and previews: the data volume from phase 1 ("-": start anyway if it is missing). The USB stick too: a
+# data folder can link to it (without this, recordings into a linked folder fail read-only)
+ReadWritePaths=/var/lib/acave -/srv/acave/data -/mnt/astrocave-usb
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

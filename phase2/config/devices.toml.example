@@ -1,0 +1,74 @@
+# AstroCave phase 2 device layer. Copy to /etc/acave/devices.toml.
+# INDI device names include the model; `prefixes` match the start of the name.
+# Check the exact names on your Pi with: acave-devices status   (or: indi_getprop | cut -d. -f1 | sort -u)
+
+[indi]
+host = "127.0.0.1"
+port = 7624
+timeout = 15
+
+[powerbox]                       # SVBony SV241 Pro via indi_svbony_powerbox (115200 baud, fixed)
+enabled = true
+device = "SVBONY PowerBox"       # driver default device name
+port = "/dev/svbony-powerbox"    # udev name for the adapter below (tried first)
+# Any USB socket: AstroCave tries every serial port with this USB id (vendor:model, see lsusb or
+# `acave-devices identify`) and keeps the one where the box's driver connects. Ports other drivers or gpsd
+# hold are never tried. The SV241 Pro's adapter is a WCH CH340.
+usb_ids = ["1a86:7523"]
+dc_on = [1, 2, 3, 4, 5]          # DC 1-5 outputs to switch on at bring-up
+usb_on = [1, 2]                  # USB groups: 1 = "USB C,1,2", 2 = "USB 3,4,5"
+dew_percent = { 1 = 0, 2 = 0 }   # PWM 1-2 initial duty cycle (%); automatic dew control comes in phase 4
+regulated_volts = 0.0            # REGULATED OUT (0-15.3 V); 0 = leave off
+enumerate_wait = 10              # seconds after power-on before connecting USB devices
+shutdown_dc_off = [1, 2, 3, 4, 5]
+shutdown_usb_off = []            # leave USB on at shutdown unless you want everything dark
+
+# A typical ZWO rig: two cameras, EAF, EFW, CAA, a ZWO mount on USB. The web page's setup changes this file.
+# usb_group / dc = which SV241 outputs feed the device (used for ordering and USB recovery).
+
+[[device]]
+role = "main_camera"
+driver = "indi_asi_ccd"
+prefixes = ["ZWO CCD"]              # any ZWO camera; with two, the cooled (or larger) one is the main camera
+                                 # until the page's setup or Camera panel says otherwise
+usb_group = 2                    # USB 3 port on the SV241 (group "3,4,5")
+dc = [1]                         # cooler power
+
+[[device]]
+role = "guide_camera"
+driver = "indi_asi_ccd"
+prefixes = ["ZWO CCD"]              # the other ZWO camera
+usb_group = 1
+
+[[device]]
+role = "focuser"
+driver = "indi_asi_focuser"
+prefixes = ["ZWO EAF", "ASI EAF"]
+usb_group = 1
+
+[[device]]
+role = "filter_wheel"
+driver = "indi_asi_wheel"
+prefixes = ["ZWO EFW", "ASI EFW"]
+usb_group = 1
+
+[[device]]
+role = "mount"
+driver = "indi_lx200am5"         # INDI's "ZWO AM5" driver also covers AM3 / AM7 (drivers.xml)
+prefixes = ["ZWO AM5", "ZWO AM3", "LX200 AM5"]
+connection_mode = "CONNECTION_SERIAL"
+port = "/dev/zwo-mount"          # udev symlink for ZWO's USB serial (AM3 / AM5 = 03c3:4001)
+usb_ids = ["03c3:4001"]          # found on any USB socket (other mounts: their cable's id, e.g. FTDI "0403:6001")
+baud = "9600"                    # ZWO AM3 / AM5 / AM7
+usb_group = 0                    # mount USB cable goes straight to the Pi
+dc = [2]                         # mount 12 V from SV241 DC 2 (set [] if it has its own supply)
+
+# Optional: a camera rotator (ZWO CAA shown). `optional = true`: when it is not plugged in (another rig),
+# bring-up notes it and carries on. Other INDI rotators work too: Pegasus Falcon (indi_falcon_rotator,
+# indi_falconv2_rotator), Wanderer, PlaneWave, Pyxis, nFrame... set driver and prefixes to match.
+[[device]]
+role = "rotator"
+driver = "indi_asi_rotator"
+prefixes = ["ZWO CAA"]
+usb_group = 1
+optional = true
